@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Tutor {
+  id       String    @id @default(cuid())
+  name     String
+  students Student[]
+  sessions Session[]
+  approvedReports Report[] @relation("ApprovedBy")
+}
+
+model Student {
+  id         String    @id @default(cuid())
+  name       String
+  grade      Int // 9-12, enforced in app code
+  subject    String
+  pronoun    String    @default("their") // "her" | "his" | "their" for "From her tutor"
+  parentName String
+  tutorId    String
+  tutor      Tutor     @relation(fields: [tutorId], references: [id])
+  sessions   Session[]
+}
+
+model Skill {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  strand    String
+  questions Question[]
+}
+
+model Session {
+  id            String           @id @default(cuid())
+  studentId     String
+  tutorId       String
+  date          DateTime
+  topicsCovered String           @default("")
+  tutorNotes    String           @default("")   // private, never shown to parents
+  student       Student          @relation(fields: [studentId], references: [id])
+  tutor         Tutor            @relation(fields: [tutorId], references: [id])
+  uploads       HomeworkUpload[]
+  report        Report?
+}
+
+model HomeworkUpload {
+  id        String     @id @default(cuid())
+  sessionId String
+  imagePath String
+  answerKey String     @default("")
+  status    String     @default("uploaded") // uploaded | marked | confirmed
+  createdAt DateTime   @default(now())
+  session   Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questions Question[]
+}
+
+model Question {
+  id            String      @id @default(cuid())
+  uploadId      String
+  number        Int
+  prompt        String      @default("")
+  studentAnswer String
+  correctAnswer String
+  isCorrect     Boolean
+  skillId       String?
+  tutorOverride Boolean     @default(false)
+  upload        HomeworkUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  skill         Skill?      @relation(fields: [skillId], references: [id])
+  correction    Correction?
+}
+
+model Correction {
+  id         String   @id @default(cuid())
+  questionId String   @unique
+  hintSteps  String   // JSON array of strings
+  status     String   @default("draft") // draft | approved | completed
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id                String    @id @default(cuid())
+  sessionId         String    @unique
+  workedOn          String
+  gapsSummary       String    // JSON: { skillName, trend: number[], label, progress }[]
+  workingOnNext     String    @default("")  // v1.1: computed line naming the open repeat gap; "" = not shown
+  homeworkAssigned  String
+  tutorNote         String
+  status            String    @default("draft") // draft | approved | shared
+  shareToken        String?   @unique
+  approvedAt        DateTime?
+  approvedByTutorId String?
+  session           Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  approvedBy        Tutor?    @relation("ApprovedBy", fields: [approvedByTutorId], references: [id])
+}
