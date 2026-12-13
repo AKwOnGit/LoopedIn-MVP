@@ -2,7 +2,7 @@ node_modules
 .next
 .env
 prisma/dev.db*
-uploads/
+/uploads/
 next-env.d.ts
 *.tsbuildinfo
 .claude/
